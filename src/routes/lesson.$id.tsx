@@ -17,6 +17,7 @@ import { BackupRestorePractice } from "@/components/BackupRestorePractice";
 import { VoiceCloneCallout } from "@/components/VoiceCloneCallout";
 import { ConsentPhishingScenario } from "@/components/ConsentPhishingScenario";
 import { AiAgencyPractice } from "@/components/AiAgencyPractice";
+import { AiPermissionPractice } from "@/components/AiPermissionPractice";
 
 import { recordOnboardingStart, recordQuestionResult, recordQuizComplete } from "@/lib/metrics";
 import { pathwayOf, pathwayChipStyle } from "@/lib/pathways";
@@ -242,7 +243,7 @@ function LessonPage() {
           {lesson.id === "smishing" ? <SmishingResponse /> : null}
           {lesson.id === "fake-tech-support" ? <TechSupportRecovery /> : null}
           {lesson.id === "device-code-phishing" ? <ConsentPhishingScenario key={lesson.id} /> : null}
-          {lesson.id === "ai-agents-guardrails" ? <AiAgencyPractice key={lesson.id} /> : null}
+          {lesson.id === "ai-agents-guardrails" ? <><AiAgencyPractice key={lesson.id} /><AiPermissionPractice /></> : null}
 
           {lesson.sources?.length ? <LessonEvidence sources={lesson.sources} label={lesson.id === "sim-swap" ? "Sources & Credits" : undefined} /> : null}
 
