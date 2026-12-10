@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ShieldCheck } from "lucide-react";
 import { useState } from "react";
@@ -8,8 +8,26 @@ import { getMyAccess } from "@/lib/access.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
+/** Shared read of this session's authenticator status; the server enforces the rule. */
+export const adminMfaQueryOptions = {
+  queryKey: ["admin-mfa-gate"],
+  queryFn: async () => {
+    const [factors, assurance] = await Promise.all([
+      supabase.auth.mfa.listFactors(),
+      supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
+    ]);
+    if (factors.error) throw factors.error;
+    if (assurance.error) throw assurance.error;
+    return {
+      factor: factors.data.totp.find((item) => item.status === "verified") ?? null,
+      currentLevel: assurance.data.currentLevel,
+    };
+  },
+};
+
 export function AdminMfaGate({ children }: { children: React.ReactNode }) {
   const fetchAccess = useServerFn(getMyAccess);
+  const queryClient = useQueryClient();
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -21,20 +39,8 @@ export function AdminMfaGate({ children }: { children: React.ReactNode }) {
     staleTime: 60_000,
   });
   const mfaQuery = useQuery({
-    queryKey: ["admin-mfa-gate"],
+    ...adminMfaQueryOptions,
     enabled: accessQuery.data?.isAdmin === true,
-    queryFn: async () => {
-      const [factors, assurance] = await Promise.all([
-        supabase.auth.mfa.listFactors(),
-        supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
-      ]);
-      if (factors.error) throw factors.error;
-      if (assurance.error) throw assurance.error;
-      return {
-        factor: factors.data.totp.find((item) => item.status === "verified") ?? null,
-        currentLevel: assurance.data.currentLevel,
-      };
-    },
   });
 
   const needsChallenge =
@@ -59,6 +65,7 @@ export function AdminMfaGate({ children }: { children: React.ReactNode }) {
       setCode("");
       return;
     }
+    await queryClient.invalidateQueries({ queryKey: adminMfaQueryOptions.queryKey });
     setVerified(true);
   }
 

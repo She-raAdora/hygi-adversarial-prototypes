@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { getMyAccess } from "@/lib/access.functions";
 import { claimFirstAdmin, listUsers, setAdminRole } from "@/lib/admin-users.functions";
 import { supabase } from "@/integrations/supabase/client";
+import { adminMfaQueryOptions } from "@/components/AdminMfaGate";
 
 export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({
@@ -124,9 +125,15 @@ function AdminUsers({ email, onSignOut }: { email: string | null; onSignOut: () 
   const fetchUsers = useServerFn(listUsers);
   const updateRole = useServerFn(setAdminRole);
 
+  // The server refuses these tools until the authenticator step is passed;
+  // this read only decides which screen to show.
+  const mfaQuery = useQuery({ ...adminMfaQueryOptions, refetchOnMount: "always" });
+  const verified = mfaQuery.data?.currentLevel === "aal2";
+
   const usersQuery = useQuery({
     queryKey: ["admin-users"],
     queryFn: () => fetchUsers(),
+    enabled: verified,
   });
 
   const roleMutation = useMutation({
@@ -139,6 +146,36 @@ function AdminUsers({ email, onSignOut }: { email: string | null; onSignOut: () 
 
   const users = usersQuery.data ?? [];
   const adminCount = users.filter((u) => u.isAdmin).length;
+
+  if (!verified) {
+    return (
+      <main id="main-content" className="mx-auto max-w-2xl px-6 py-20">
+        <h1 className="text-3xl font-semibold tracking-tight">Extra verification required</h1>
+        <p className="mt-3 text-sm leading-relaxed text-muted-foreground" aria-live="polite">
+          {mfaQuery.isPending
+            ? "Checking account security…"
+            : mfaQuery.data?.factor
+              ? "Reload this page and enter the code from your authenticator app to view or change administrator access."
+              : "Viewing or changing administrator access needs a code from an authenticator app. Set one up in Account security, then come back here."}
+        </p>
+        <div className="mt-8 flex flex-wrap gap-3">
+          <Link
+            to="/settings"
+            className="inline-flex items-center rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+          >
+            Account security
+          </Link>
+          <button
+            type="button"
+            onClick={onSignOut}
+            className="inline-flex items-center rounded-xl border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
+          >
+            Sign out
+          </button>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main id="main-content" className="mx-auto max-w-5xl px-6 py-14">

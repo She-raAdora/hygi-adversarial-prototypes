@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { assertVerifiedAdmin } from "@/lib/adminAssurance";
 
 type AdminUser = {
   id: string;
@@ -10,21 +11,11 @@ type AdminUser = {
   isAdmin: boolean;
 };
 
-async function assertAdmin(context: { supabase: any; userId: string }) {
-  // Self-scoped check: the database reads the role for auth.uid() only, so a
-  // caller cannot assert admin by passing another account's id.
-  const { data, error } = await context.supabase.rpc("current_user_has_role", {
-    _role: "admin",
-  });
-  if (error) throw error;
-  if (data !== true) throw new Error("Forbidden");
-}
-
-/** Lists every account with its admin status. Admin-only. */
+/** Lists every account with its admin status. Admin-only, after the authenticator step. */
 export const listUsers = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<AdminUser[]> => {
-    await assertAdmin(context);
+    await assertVerifiedAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const { data: list, error: listError } = await supabaseAdmin.auth.admin.listUsers({
@@ -51,14 +42,14 @@ export const listUsers = createServerFn({ method: "GET" })
       .sort((a, b) => (a.email ?? "").localeCompare(b.email ?? ""));
   });
 
-/** Grants or revokes the admin role for another account. Admin-only. */
+/** Grants or revokes the admin role for another account. Admin-only, after the authenticator step. */
 export const setAdminRole = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) =>
     z.object({ userId: z.string().uuid(), makeAdmin: z.boolean() }).parse(input),
   )
   .handler(async ({ data, context }) => {
-    await assertAdmin(context);
+    await assertVerifiedAdmin(context);
     if (data.userId === context.userId && !data.makeAdmin) {
       throw new Error("You can't revoke your own admin access.");
     }
