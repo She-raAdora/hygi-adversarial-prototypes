@@ -9,6 +9,7 @@ export const BADGES_KEY = "dh-badges-v1";
 /** Other on-device keys that belong to a learner's progress. */
 export const EXTRA_KEYS = [
   "dh-social-engineering-assessment-v1",
+  "dh-social-engineering-quiz-evidence-v1",
   "dh-social-engineering-cert-name",
   "dh-cert-name",
   "hygi-five-door-v1",

@@ -81,7 +81,10 @@ function PrivacyPage() {
           Hygi. does not ask for your name, email, phone number, contacts, photos, location, health
           data, or payment details. Your progress — finished lessons, quiz scores, badges, the
           trophy, pathway assessments, and certificate names — is written to your device's local
-          storage only. It is not sent to us and we cannot read it.
+          storage only. When you pass the Social Engineering Defense assessment, your quiz answers
+          are checked by Hygi so it can issue a completion credential. The saved credential record
+          contains only its credential number, pathway, score, and completion and renewal dates—not
+          your name, email, or account ID.
         </p>
         <p>
           <strong className="font-medium text-foreground">With a free account.</strong>{" "}
@@ -97,7 +100,8 @@ function PrivacyPage() {
           <li>
             <strong className="font-medium text-foreground">Learning progress</strong> — your best
             score for each lesson badge, pathway assessment results (score, credential ID, and renewal
-            date), and Five-Door Reset checklist progress. When you sign in, progress already on your
+            date), quiz answers used to verify pathway credentials, and Five-Door Reset checklist
+            progress. When you sign in, progress already on your
             device is merged into your account so nothing is lost.
           </li>
           <li>
@@ -291,11 +295,11 @@ const disclosures: { q: string; a: string }[] = [
   },
   {
     q: "Data linked to you",
-    a: "Only for optional free accounts (13+): email address, saved learning progress (badge scores, pathway assessment results, checklist progress), and any name typed on a certificate. Used only to provide the account. Lessons work without an account. Accounts and all linked data can be deleted in-app at any time.",
+    a: "Only for optional free accounts (13+): email address, saved learning progress (badge scores, pathway assessment results, quiz answers used for credential verification, checklist progress), and any name typed on a certificate. Used only to provide the account. Lessons work without an account. Accounts and all linked data can be deleted in-app at any time.",
   },
   {
     q: "Data not linked to you",
-    a: "Product interaction and usage data: page views, quiz starts/completions with score, badge and trophy milestones, home-screen install events, glossary taps, missed quiz questions, optional result-card shares or downloads (an anonymous count only, with no recipient data), and homepage A/B variant. Collected anonymously via Google Analytics or stored in aggregate backend metrics only after the user opts in, and not linked to any identity. Without an account, saved progress and badges remain on-device only; chat history is always on-device only.",
+    a: "Product interaction and usage data: page views, quiz starts/completions with score, badge and trophy milestones, home-screen install events, glossary taps, missed quiz questions, optional result-card shares or downloads (an anonymous count only, with no recipient data), and homepage A/B variant. Collected anonymously via Google Analytics or stored in aggregate backend metrics only after the user opts in, and not linked to any identity. A Social Engineering Defense credential stores only its credential number, pathway, score, and completion and renewal dates. Without an account, saved progress and badges remain on-device only; chat history is always on-device only.",
   },
   {
     q: "Contact info, identifiers, location, health, financials, contacts, photos, browsing history",

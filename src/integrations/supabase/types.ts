@@ -373,6 +373,37 @@ export type Database = {
         }
         Relationships: []
       }
+      pathway_credentials: {
+        Row: {
+          completed_at: string
+          created_at: string
+          credential_id: string
+          id: string
+          pathway_id: string
+          renew_by: string
+          score: number
+        }
+        ComputedFields: never
+        Insert: {
+          completed_at: string
+          created_at?: string
+          credential_id: string
+          id?: string
+          pathway_id: string
+          renew_by: string
+          score: number
+        }
+        Update: {
+          completed_at?: string
+          created_at?: string
+          credential_id?: string
+          id?: string
+          pathway_id?: string
+          renew_by?: string
+          score?: number
+        }
+        Relationships: []
+      }
       seo_scan_runs: {
         Row: {
           base_url: string

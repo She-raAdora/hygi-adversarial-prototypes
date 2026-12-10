@@ -1,64 +1,29 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Award, CheckCircle2, CircleDashed, Download, Printer, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { lessons } from "@/lib/lessons";
 import { useProgress } from "@/lib/progress";
 import { socialImageMeta } from "@/lib/seo";
+import {
+  isSocialEngineeringCredentialId,
+  readSocialEngineeringModuleAnswers,
+  SOCIAL_ENGINEERING_MODULES,
+  SOCIAL_ENGINEERING_QUESTIONS,
+  SOCIAL_ENGINEERING_RESULT_KEY,
+  SOCIAL_ENGINEERING_SCENARIOS,
+  type AssessmentResult,
+  type SavedPass,
+} from "@/lib/socialEngineeringAssessment";
+import {
+  getSocialEngineeringCredential,
+  issueSocialEngineeringCredential,
+} from "@/lib/socialEngineeringCredential.functions";
 
 const TITLE = "Social Engineering Defense Pathway — Hygi";
 const DESC = "Six evidence-informed lessons on phishing, verification, authentication manipulation, AI impersonation, response, and recovery.";
-const RESULT_KEY = "dh-social-engineering-assessment-v1";
 const NAME_KEY = "dh-social-engineering-cert-name";
-const MODULES = [
-  { id: "safe-browsing", name: "How Social Engineering Works", capability: "Recognize urgency, authority, fear, secrecy, rewards, and emotional manipulation." },
-  { id: "phishing-prevention-tactics", name: "Phishing Across Channels", capability: "Spot suspicious email, text, calls, social messages, QR codes, and workplace requests." },
-  { id: "phishing-case-study", name: "Verify the Person and Request", capability: "Independently verify financial, family, government, and workplace requests." },
-  { id: "device-code-phishing", name: "Authentication Manipulation", capability: "Resist MFA fatigue, code theft, device-code phishing, fake support, and remote access." },
-  { id: "ai-phishing", name: "AI-Enhanced Impersonation", capability: "Recognize voice cloning, deepfakes, polished AI messages, and synthetic identities." },
-  { id: "incident-plan", name: "Respond, Recover and Report", capability: "Protect accounts, contact financial institutions, preserve evidence, and report incidents." },
-] as const;
-
-type Question = { prompt: string; options: string[]; answer: number; explain: string; critical?: boolean };
-type Scenario = { title: string; setup: string; questions: Question[] };
-type AssessmentResult = { score: number; passed: boolean; criticalPassed: boolean };
-type SavedPass = AssessmentResult & { credentialId: string; completedAt: string; renewBy: string };
-
-const SCENARIOS: Scenario[] = [
-  {
-    title: "A relative needs urgent money",
-    setup: "A relative calls from a new number. They sound distressed, say they are stranded, and insist you send money now without telling anyone.",
-    questions: [
-      { prompt: "What manipulation tactic is most visible?", options: ["Urgency, fear, and secrecy", "A routine family update", "A software problem"], answer: 0, explain: "The caller combines emotional pressure, urgency, and secrecy to prevent careful verification." },
-      { prompt: "What sensitive action are they requesting?", options: ["Sharing a photo", "Sending money", "Updating a calendar"], answer: 1, explain: "The requested action transfers money before the caller's identity is established." },
-      { prompt: "What is the best separate verification route?", options: ["Call the relative on a saved number or contact another family member", "Ask the new caller for more personal facts", "Reply to the new number"], answer: 0, explain: "A saved number or another trusted person is independent of the channel the caller controls." },
-      { prompt: "What is the safest immediate response?", options: ["Send a small test payment", "Pause, end the call, and verify independently", "Keep the caller talking while opening your bank app"], answer: 1, explain: "Pausing breaks the pressure cycle and prevents a rushed payment." },
-      { prompt: "Where should an attempted money scam be reported?", options: ["Only in a family group chat", "The payment provider or bank, and the FTC at ReportFraud.ftc.gov", "Nowhere unless money was lost"], answer: 1, explain: "Reporting to the financial provider may stop a transfer; FTC reports help identify wider campaigns." },
-    ],
-  },
-  {
-    title: "“Microsoft support” sends a device code",
-    setup: "A caller claiming to be Microsoft support gives you a device code. The code opens a genuine Microsoft sign-in page and the caller asks you to approve it.",
-    questions: [
-      { prompt: "What manipulation tactic is being used?", options: ["Fake authority and borrowed trust in a real sign-in page", "A normal password reset", "A browser update"], answer: 0, explain: "The attacker impersonates support and uses a genuine page to make an unauthorized request look safe." },
-      { prompt: "What sensitive action are they requesting?", options: ["Approving their device to access your account", "Checking your internet speed", "Downloading a receipt"], answer: 0, explain: "Entering or approving the code can authorize the attacker's device, not yours.", critical: true },
-      { prompt: "How should you verify the request?", options: ["Ask the caller to repeat the code", "End the call and contact support through the official app or website", "Search for the caller's number in the message"], answer: 1, explain: "Official support reached through a route you choose is independent of the caller." },
-      { prompt: "What is the safest immediate response?", options: ["Never enter or approve the code; end the call", "Approve it because the page is genuine", "Approve it, then change your password"], answer: 0, explain: "A genuine page does not make an unsolicited authorization request safe.", critical: true },
-      { prompt: "Where should you report the attempt?", options: ["The impersonated provider and your organization’s security team, if applicable", "Only the caller's phone carrier", "A public social-media reply"], answer: 0, explain: "The provider and workplace security team can investigate the account and campaign." },
-    ],
-  },
-  {
-    title: "A supervisor requests an unusual payment",
-    setup: "A message from a legitimate-looking supervisor account asks you to urgently pay a new vendor and says they are unavailable for a call.",
-    questions: [
-      { prompt: "What manipulation tactic is most visible?", options: ["Authority, urgency, and discouraging verification", "A normal invoice reminder", "A password-strength test"], answer: 0, explain: "The request uses authority and time pressure while trying to block an independent check." },
-      { prompt: "What sensitive action is requested?", options: ["Changing a profile image", "Sending money to new payment details", "Scheduling a meeting"], answer: 1, explain: "A new payee or changed bank details can redirect funds to an attacker." },
-      { prompt: "What is the best separate verification route?", options: ["Reply to the same message", "Use a known phone number or the organization's established payment approval process", "Ask for another email"], answer: 1, explain: "Known contact details and an established approval process do not rely on the possibly compromised account." },
-      { prompt: "What is the safest immediate response?", options: ["Pause the payment until the request is independently verified", "Pay half now", "Forward it to a coworker and let them decide"], answer: 0, explain: "Do not move money until both the person and changed payment details are verified." },
-      { prompt: "Where should the attempt be reported?", options: ["The organization's security and finance teams through their established channels", "Only to the apparent sender", "Nowhere if the address looks legitimate"], answer: 0, explain: "Security can contain a compromised account, while finance can stop or recover a payment." },
-    ],
-  },
-];
 
 const SOURCES = [
   ["CISA", "Recognize and Report Phishing", "https://www.cisa.gov/secure-our-world/recognize-and-report-phishing"],
@@ -84,17 +49,6 @@ export const Route = createFileRoute("/social-engineering-defense")({
   }),
   component: SocialEngineeringDefensePage,
 });
-
-function makeCredentialId() {
-  const value = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID().slice(0, 8) : Math.random().toString(36).slice(2, 10);
-  return `HYGI-SE-${value.toUpperCase()}`;
-}
-
-function addYear(value: Date) {
-  const date = new Date(value);
-  date.setFullYear(date.getFullYear() + 1);
-  return date;
-}
 
 function formatDate(value: string | Date) {
   return new Date(value).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
@@ -150,40 +104,82 @@ function drawCertificate(name: string, pass: SavedPass) {
 
 function SocialEngineeringDefensePage() {
   const progress = useProgress();
-  const modules = useMemo(() => MODULES.map((module) => ({ ...module, lesson: lessons.find((lesson) => lesson.id === module.id) })).filter((module) => module.lesson), []);
+  const modules = useMemo(() => SOCIAL_ENGINEERING_MODULES.map((module) => ({ ...module, lesson: lessons.find((lesson) => lesson.id === module.id) })).filter((module) => module.lesson), []);
   const completedModules = modules.filter((module) => module.lesson && (progress[module.id] ?? 0) >= module.lesson.quiz.length);
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [result, setResult] = useState<AssessmentResult | null>(null);
   const [savedPass, setSavedPass] = useState<SavedPass | null>(null);
   const [name, setName] = useState("");
-  const questions = SCENARIOS.flatMap((scenario) => scenario.questions);
+  const [isIssuing, setIsIssuing] = useState(false);
+  const [isVerifying, setIsVerifying] = useState(false);
+  const [certificateError, setCertificateError] = useState<string | null>(null);
+  const issueCredential = useServerFn(issueSocialEngineeringCredential);
+  const questions = SOCIAL_ENGINEERING_QUESTIONS;
 
   useEffect(() => {
+    let cancelled = false;
     setName(localStorage.getItem(NAME_KEY) ?? "");
     try {
-      const stored = JSON.parse(localStorage.getItem(RESULT_KEY) ?? "null") as SavedPass | null;
-      if (stored?.passed) setSavedPass(stored);
+      const stored = JSON.parse(localStorage.getItem(SOCIAL_ENGINEERING_RESULT_KEY) ?? "null") as SavedPass | null;
+      if (!stored?.passed || !isSocialEngineeringCredentialId(stored.credentialId)) {
+        localStorage.removeItem(SOCIAL_ENGINEERING_RESULT_KEY);
+        return;
+      }
+      setIsVerifying(true);
+      void getSocialEngineeringCredential({ data: { credentialId: stored.credentialId } })
+        .then((credential) => {
+          if (cancelled) return;
+          if (credential) setSavedPass(credential);
+          else localStorage.removeItem(SOCIAL_ENGINEERING_RESULT_KEY);
+        })
+        .catch(() => {
+          if (!cancelled) setCertificateError("We could not verify the saved certificate. Please check your connection and reload.");
+        })
+        .finally(() => {
+          if (!cancelled) setIsVerifying(false);
+        });
     } catch {
-      localStorage.removeItem(RESULT_KEY);
+      localStorage.removeItem(SOCIAL_ENGINEERING_RESULT_KEY);
     }
+    return () => { cancelled = true; };
   }, []);
 
-  const submitAssessment = (event: React.FormEvent) => {
+  const submitAssessment = async (event: FormEvent) => {
     event.preventDefault();
-    const score = questions.reduce((total, question, index) => total + (answers[index] === question.answer ? 1 : 0), 0);
-    const criticalPassed = questions.every((question, index) => !question.critical || answers[index] === question.answer);
+    const assessmentAnswers = questions.map((_, index) => answers[index] ?? -1);
+    const score = questions.reduce((total, question, index) => total + (assessmentAnswers[index] === question.answer ? 1 : 0), 0);
+    const criticalPassed = questions.every((question, index) => !question.critical || assessmentAnswers[index] === question.answer);
     const passed = score >= 12 && criticalPassed;
-    const next = { score, passed, criticalPassed };
-    setResult(next);
-    if (passed) {
-      const completedAt = new Date();
-      const saved: SavedPass = { ...next, credentialId: savedPass?.credentialId ?? makeCredentialId(), completedAt: completedAt.toISOString(), renewBy: addYear(completedAt).toISOString() };
-      localStorage.setItem(RESULT_KEY, JSON.stringify(saved)); window.dispatchEvent(new Event("dh-progress"));
-      setSavedPass(saved);
+    setResult({ score, passed, criticalPassed });
+    setCertificateError(null);
+    if (!passed) return;
+
+    setIsIssuing(true);
+    try {
+      const response = await issueCredential({
+        data: {
+          moduleAnswers: readSocialEngineeringModuleAnswers(),
+          assessmentAnswers,
+        },
+      });
+      if (!response.issued) {
+        setCertificateError(
+          response.reason === "modules"
+            ? "Your assessment passed, but Hygi could not confirm all six module quizzes. Retake any module mini-quiz that predates this check, then submit the assessment again."
+            : "The assessment answers did not meet the certificate requirements. Review them and try again.",
+        );
+        return;
+      }
+      localStorage.setItem(SOCIAL_ENGINEERING_RESULT_KEY, JSON.stringify(response.credential));
+      window.dispatchEvent(new Event("dh-progress"));
+      setSavedPass(response.credential);
+    } catch {
+      setCertificateError("We could not issue your certificate. Check your connection and submit the assessment again.");
+    } finally {
+      setIsIssuing(false);
     }
   };
 
-  const certificateReady = completedModules.length === modules.length && Boolean(savedPass);
   const download = () => {
     if (!savedPass) return;
     localStorage.setItem(NAME_KEY, name); window.dispatchEvent(new Event("dh-progress"));
@@ -243,13 +239,26 @@ function SocialEngineeringDefensePage() {
         <h2 id="assessment" className="mt-1 text-2xl font-semibold tracking-tight">Three decisions under pressure</h2>
         <p className="mt-2 text-sm text-muted-foreground">Pass with 12 of 15 answers correct. Both device-code safety questions are mandatory. Review explanations and retry whenever you need.</p>
         <form onSubmit={submitAssessment} className="mt-6 space-y-8">
-          {SCENARIOS.map((scenario, scenarioIndex) => <fieldset key={scenario.title} className="rounded-lg border border-border bg-card p-5"><legend className="px-2 text-lg font-semibold">Scenario {scenarioIndex + 1}: {scenario.title}</legend><p className="mt-1 text-sm text-muted-foreground">{scenario.setup}</p><div className="mt-5 space-y-6">{scenario.questions.map((question) => { const index = questionIndex++; const selected = answers[index]; return <div key={question.prompt}><p className="font-medium">{question.prompt}{question.critical && <span className="ml-2 text-xs font-semibold text-primary">Required safety item</span>}</p><div className="mt-2 space-y-2">{question.options.map((option, optionIndex) => <label key={option} className="flex cursor-pointer items-start gap-3 rounded-md border border-border p-3 text-sm hover:bg-secondary/40"><input type="radio" name={`question-${index}`} value={optionIndex} checked={selected === optionIndex} onChange={() => setAnswers((current) => ({ ...current, [index]: optionIndex }))} className="mt-0.5" /><span>{option}</span></label>)}</div>{result && <p className={`mt-2 text-sm ${selected === question.answer ? "text-success-strong" : "text-destructive"}`}>{selected === question.answer ? "Correct. " : `Review: ${question.options[question.answer]}. `}{question.explain}</p>}</div>; })}</div></fieldset>)}
-          <div className="flex flex-wrap items-center gap-3"><Button type="submit" disabled={Object.keys(answers).length < questions.length}>Check my responses</Button>{result && <Button type="button" variant="outline" onClick={() => { setAnswers({}); setResult(null); }}><RotateCcw /> Retry assessment</Button>}<span className="text-sm text-muted-foreground">{Object.keys(answers).length} of {questions.length} answered</span></div>
+          {SOCIAL_ENGINEERING_SCENARIOS.map((scenario, scenarioIndex) => <fieldset key={scenario.title} className="rounded-lg border border-border bg-card p-5"><legend className="px-2 text-lg font-semibold">Scenario {scenarioIndex + 1}: {scenario.title}</legend><p className="mt-1 text-sm text-muted-foreground">{scenario.setup}</p><div className="mt-5 space-y-6">{scenario.questions.map((question) => { const index = questionIndex++; const selected = answers[index]; return <div key={question.prompt}><p className="font-medium">{question.prompt}{question.critical && <span className="ml-2 text-xs font-semibold text-primary">Required safety item</span>}</p><div className="mt-2 space-y-2">{question.options.map((option, optionIndex) => <label key={option} className="flex cursor-pointer items-start gap-3 rounded-md border border-border p-3 text-sm hover:bg-secondary/40"><input type="radio" name={`question-${index}`} value={optionIndex} checked={selected === optionIndex} onChange={() => setAnswers((current) => ({ ...current, [index]: optionIndex }))} className="mt-0.5" /><span>{option}</span></label>)}</div>{result && <p className={`mt-2 text-sm ${selected === question.answer ? "text-success-strong" : "text-destructive"}`}>{selected === question.answer ? "Correct. " : `Review: ${question.options[question.answer]}. `}{question.explain}</p>}</div>; })}</div></fieldset>)}
+          <div className="flex flex-wrap items-center gap-3"><Button type="submit" disabled={Object.keys(answers).length < questions.length || isIssuing}>{isIssuing ? "Checking answers…" : "Check my responses"}</Button>{result && <Button type="button" variant="outline" onClick={() => { setAnswers({}); setResult(null); setCertificateError(null); }}><RotateCcw /> Retry assessment</Button>}<span className="text-sm text-muted-foreground">{Object.keys(answers).length} of {questions.length} answered</span></div>
         </form>
-        {result && <div aria-live="polite" className={`mt-6 rounded-lg border p-5 ${result.passed ? "border-primary/30 bg-primary/10" : "border-destructive/30 bg-destructive/10"}`}><h3 className="font-semibold">{result.passed ? "Passed" : "Not passed yet"} · {result.score}/15</h3><p className="mt-1 text-sm text-muted-foreground">{result.passed ? "Your scenario assessment is complete. Finish any remaining module badges to unlock the certificate." : !result.criticalPassed ? "A required authentication-code safety answer needs review. Read the explanations above, then retry." : "Review the explanations above, then retry when ready. You need at least 12 correct answers."}</p></div>}
+        {result && <div aria-live="polite" className={`mt-6 rounded-lg border p-5 ${result.passed ? "border-primary/30 bg-primary/10" : "border-destructive/30 bg-destructive/10"}`}><h3 className="font-semibold">{result.passed ? "Passed" : "Not passed yet"} · {result.score}/15</h3><p className="mt-1 text-sm text-muted-foreground">{result.passed ? "Your scenario assessment is complete. Hygi will confirm the six module quizzes before issuing the certificate." : !result.criticalPassed ? "A required authentication-code safety answer needs review. Read the explanations above, then retry." : "Review the explanations above, then retry when ready. You need at least 12 correct answers."}</p></div>}
       </section>
 
-      <section aria-labelledby="certificate" className="mt-12 rounded-lg border border-primary/30 bg-card p-8 text-center"><Award className="mx-auto h-10 w-10 text-primary" /><h2 id="certificate" className="mt-3 text-2xl font-semibold tracking-tight">Certificate of Completion: Social Engineering Defense</h2><p className="mx-auto mt-2 max-w-2xl text-sm text-muted-foreground">Recognizes successful completion of Hygi’s evidence-informed curriculum on identifying, verifying, preventing, reporting, and responding to technology-enabled social-engineering threats.</p>{certificateReady && savedPass ? <><label className="mx-auto mt-5 block max-w-sm text-left text-sm">Name on certificate<input value={name} onChange={(event) => setName(event.target.value.slice(0, 60))} placeholder="Your name" className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2" /></label><p className="mt-2 text-xs text-muted-foreground">Passed {savedPass.score}/15 · Credential {savedPass.credentialId} · Renew by {formatDate(savedPass.renewBy)}. Your details stay on this device.</p><div className="mt-5 flex flex-wrap justify-center gap-3"><Button onClick={download}><Download /> Download PNG</Button><Button variant="outline" onClick={print}><Printer /> Print</Button></div></> : <p className="mt-4 text-sm text-muted-foreground">Complete all six lesson badges and pass the final scenario assessment to unlock this one-year certificate. {modules.length - completedModules.length} module{modules.length - completedModules.length === 1 ? "" : "s"} remaining{savedPass ? ". Assessment passed." : "; assessment not yet passed."}</p>}</section>
+      <section aria-labelledby="certificate" className="mt-12 rounded-lg border border-primary/30 bg-card p-8 text-center">
+        <Award className="mx-auto h-10 w-10 text-primary" />
+        <h2 id="certificate" className="mt-3 text-2xl font-semibold tracking-tight">Certificate of Completion: Social Engineering Defense</h2>
+        <p className="mx-auto mt-2 max-w-2xl text-sm text-muted-foreground">Recognizes successful completion of Hygi’s evidence-informed curriculum on identifying, verifying, preventing, reporting, and responding to technology-enabled social-engineering threats.</p>
+        {savedPass ? <>
+          <label className="mx-auto mt-5 block max-w-sm text-left text-sm">Name on certificate<input value={name} onChange={(event) => setName(event.target.value.slice(0, 60))} placeholder="Your name" className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2" /></label>
+          <p className="mt-2 text-xs text-muted-foreground">Passed {savedPass.score}/15 · Credential {savedPass.credentialId} · Renew by {formatDate(savedPass.renewBy)}. Your name stays on this device.</p>
+          <div className="mt-5 flex flex-wrap justify-center gap-3"><Button onClick={download}><Download /> Download PNG</Button><Button variant="outline" onClick={print}><Printer /> Print</Button></div>
+        </> : <>
+          <p className="mt-4 text-sm text-muted-foreground">Complete all six lesson badges and pass the final scenario assessment to unlock this one-year certificate. {modules.length - completedModules.length} module{modules.length - completedModules.length === 1 ? "" : "s"} remaining{result?.passed ? ". Assessment passed; answer confirmation is required." : "; assessment not yet passed."}</p>
+          {(isIssuing || isVerifying) && <p className="mt-3 text-sm text-muted-foreground" role="status">{isIssuing ? "Checking your answers and issuing the credential…" : "Verifying your saved credential…"}</p>}
+          {certificateError && <p className="mx-auto mt-4 max-w-2xl text-sm text-destructive" role="alert">{certificateError}</p>}
+        </>}
+      </section>
 
       <details className="mt-10 rounded-lg border border-border bg-card p-5"><summary className="cursor-pointer font-semibold">Evidence and sources</summary><p className="mt-3 text-sm text-muted-foreground">The pathway combines the focused evidence shown inside each lesson. Core references include:</p><ul className="mt-4 space-y-3">{SOURCES.map(([org, title, url]) => <li key={url} className="text-sm"><a href={url} target="_blank" rel="noreferrer" className="font-medium text-primary underline">{org}: {title}</a></li>)}</ul></details>
     </main>

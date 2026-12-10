@@ -18,6 +18,7 @@ import { VoiceCloneCallout } from "@/components/VoiceCloneCallout";
 import { ConsentPhishingScenario } from "@/components/ConsentPhishingScenario";
 import { AiAgencyPractice } from "@/components/AiAgencyPractice";
 import { AiPermissionPractice } from "@/components/AiPermissionPractice";
+import { saveSocialEngineeringModuleAnswers } from "@/lib/socialEngineeringAssessment";
 
 import { recordOnboardingStart, recordQuestionResult, recordQuizComplete } from "@/lib/metrics";
 import { pathwayOf, pathwayChipStyle } from "@/lib/pathways";
@@ -730,6 +731,7 @@ function Quiz({
               passed,
             });
             if (passed) {
+              saveSocialEngineeringModuleAnswers(lesson.id, nextPicks);
               const mastered = new Set(
                 Object.entries(progress)
                   .filter(([id, s]) => s === getLesson(id)?.quiz.length)

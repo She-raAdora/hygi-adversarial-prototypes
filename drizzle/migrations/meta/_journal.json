@@ -50,6 +50,13 @@
       "when": 1796893300619,
       "tag": "0006_require_verified_admin_sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796895297204,
+      "tag": "0007_verify_pathway_credentials",
+      "breakpoints": true
     }
   ]
 }
