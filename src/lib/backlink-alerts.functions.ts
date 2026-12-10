@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { assertVerifiedAdmin } from "@/lib/adminAssurance";
 
 import { normalizeAnchor, normalizeDomain } from "@/lib/backlinkRisk";
 
@@ -35,12 +36,7 @@ export type AlertSettings = {
 export const getBacklinkAlertData = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data: isAdmin, error: roleError } = await context.supabase.rpc(
-      "current_user_has_role",
-      { _role: "admin" },
-    );
-    if (roleError) throw roleError;
-    if (isAdmin !== true) throw new Response("Forbidden", { status: 403 });
+    await assertVerifiedAdmin(context);
 
     const [alerts, trusted, settings] = await Promise.all([
       context.supabase
@@ -80,12 +76,7 @@ export const acknowledgeBacklinkAlert = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { id: string; acknowledged: boolean }) => input)
   .handler(async ({ data, context }) => {
-    const { data: isAdmin, error: roleError } = await context.supabase.rpc(
-      "current_user_has_role",
-      { _role: "admin" },
-    );
-    if (roleError) throw roleError;
-    if (isAdmin !== true) throw new Response("Forbidden", { status: 403 });
+    await assertVerifiedAdmin(context);
     const { error } = await context.supabase
       .from("backlink_alerts")
       .update({
@@ -107,12 +98,7 @@ export const updateBacklinkAlertSettings = createServerFn({ method: "POST" })
     abuseEnabled: Boolean(input.abuseEnabled),
   }))
   .handler(async ({ data, context }) => {
-    const { data: isAdmin, error: roleError } = await context.supabase.rpc(
-      "current_user_has_role",
-      { _role: "admin" },
-    );
-    if (roleError) throw roleError;
-    if (isAdmin !== true) throw new Response("Forbidden", { status: 403 });
+    await assertVerifiedAdmin(context);
     const { error } = await context.supabase
       .from("backlink_alert_settings")
       .upsert({ id: "default", threshold: data.threshold, enabled: data.enabled, abuse_threshold: data.abuseThreshold, abuse_enabled: data.abuseEnabled } as never)
@@ -138,12 +124,7 @@ export const addTrustedBacklinkEntry = createServerFn({ method: "POST" })
     return { kind, value, note: note || null };
   })
   .handler(async ({ data, context }) => {
-    const { data: isAdmin, error: roleError } = await context.supabase.rpc(
-      "current_user_has_role",
-      { _role: "admin" },
-    );
-    if (roleError) throw roleError;
-    if (isAdmin !== true) throw new Response("Forbidden", { status: 403 });
+    await assertVerifiedAdmin(context);
 
     const { error } = await context.supabase.from("backlink_trusted_entries").upsert(
       {
@@ -184,12 +165,7 @@ export const removeTrustedBacklinkEntry = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { id: string }) => input)
   .handler(async ({ data, context }) => {
-    const { data: isAdmin, error: roleError } = await context.supabase.rpc(
-      "current_user_has_role",
-      { _role: "admin" },
-    );
-    if (roleError) throw roleError;
-    if (isAdmin !== true) throw new Response("Forbidden", { status: 403 });
+    await assertVerifiedAdmin(context);
     const { error } = await context.supabase
       .from("backlink_trusted_entries")
       .delete()

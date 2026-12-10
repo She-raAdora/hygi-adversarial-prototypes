@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { assertSessionVerified } from "@/lib/adminAssurance";
 
 /** Admin-only site stats for the dashboard overview. */
 export const getSiteStats = createServerFn({ method: "GET" })
@@ -16,6 +17,7 @@ export const getSiteStats = createServerFn({ method: "GET" })
     if (isAdmin !== true) {
       return { allowed: false as const, email };
     }
+    assertSessionVerified(context.claims);
 
     const [requests, recentRequests, scans] = await Promise.all([
       context.supabase.from("contact_requests").select("id", { count: "exact", head: true }),

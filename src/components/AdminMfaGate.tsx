@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useLocation } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { ShieldCheck } from "lucide-react";
 import { useState } from "react";
@@ -25,6 +26,8 @@ export const adminMfaQueryOptions = {
   },
 };
 
+const ENROLLMENT_PATHS = ["/settings", "/admin"];
+
 export function AdminMfaGate({ children }: { children: React.ReactNode }) {
   const fetchAccess = useServerFn(getMyAccess);
   const queryClient = useQueryClient();
@@ -32,6 +35,7 @@ export function AdminMfaGate({ children }: { children: React.ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [verified, setVerified] = useState(false);
+  const pathname = useLocation({ select: (location) => location.pathname });
 
   const accessQuery = useQuery({
     queryKey: ["my-access"],
@@ -84,6 +88,32 @@ export function AdminMfaGate({ children }: { children: React.ReactNode }) {
       <main id="main-content" className="mx-auto max-w-xl px-6 py-20">
         <h1 className="text-2xl font-semibold">Account security check unavailable</h1>
         <p className="mt-3 text-sm text-muted-foreground">Reload the page to try again. Admin tools remain closed until the check succeeds.</p>
+      </main>
+    );
+  }
+
+  // Mirrors the server rule: admin tools need an authenticator-verified session.
+  // Account security (to enroll) and the admin-access page (own notice) stay reachable.
+  const needsEnrollment =
+    accessQuery.data?.isAdmin === true &&
+    !mfaQuery.data?.factor &&
+    !ENROLLMENT_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+
+  if (needsEnrollment) {
+    return (
+      <main id="main-content" className="mx-auto max-w-md px-6 py-20">
+        <ShieldCheck className="size-9 text-primary" aria-hidden="true" />
+        <h1 className="mt-5 text-3xl font-semibold tracking-tight">Add an authenticator app first</h1>
+        <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+          Hygi's admin tools — monitoring data, alerts, trusted links and scans — only open after you
+          confirm a code from an authenticator app. Set one up in Account security, then come back.
+        </p>
+        <Link
+          to="/settings"
+          className="mt-7 inline-flex items-center rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+        >
+          Account security
+        </Link>
       </main>
     );
   }

@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { assertSessionVerified } from "@/lib/adminAssurance";
 
 /** Returns the signed-in account's email and whether it holds the admin role. */
 export const getMyAccess = createServerFn({ method: "GET" })
@@ -32,6 +33,7 @@ export const requireAnalyticsDebugCapability = createServerFn({ method: "GET" })
     });
     if (error) throw error;
     if (data !== true) throw new Response("Forbidden", { status: 403 });
+    assertSessionVerified(context.claims);
     return { canInspect: true as const };
   });
 

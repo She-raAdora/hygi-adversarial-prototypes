@@ -1,10 +1,11 @@
 /**
- * Shared server-side rule for administrator-access tools: the caller must hold
+ * Shared server-side rule for every administrator tool (accounts, monitoring
+ * data, alerts, trusted links, scans): the caller must hold
  * the admin role AND have passed the authenticator step in this session.
  * The browser prompt (AdminMfaGate) only reflects this; it is not the control.
  */
 export const VERIFICATION_REQUIRED_MESSAGE =
-  "Extra verification required: confirm the code from your authenticator app before viewing or changing administrator access.";
+  "Extra verification required: confirm the code from your authenticator app before using administrator tools.";
 
 type GuardContext = {
   supabase: {
@@ -21,6 +22,11 @@ export function sessionIsVerified(claims: Record<string, unknown> | null | undef
   return claims?.["aal"] === "aal2";
 }
 
+/** For handlers that already confirmed the admin role and report non-admins softly. */
+export function assertSessionVerified(claims: Record<string, unknown> | null | undefined) {
+  if (!sessionIsVerified(claims)) throw new Error(VERIFICATION_REQUIRED_MESSAGE);
+}
+
 export async function assertVerifiedAdmin(context: GuardContext) {
   // Self-scoped check: the database reads the role for auth.uid() only, so a
   // caller cannot assert admin by passing another account's id.
@@ -29,5 +35,5 @@ export async function assertVerifiedAdmin(context: GuardContext) {
   });
   if (error) throw error;
   if (data !== true) throw new Error("Forbidden");
-  if (!sessionIsVerified(context.claims)) throw new Error(VERIFICATION_REQUIRED_MESSAGE);
+  assertSessionVerified(context.claims);
 }

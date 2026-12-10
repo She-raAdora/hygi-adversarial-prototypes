@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { assertVerifiedAdmin } from "@/lib/adminAssurance";
 
 export interface SeoScanRun {
   id: string;
@@ -15,12 +16,7 @@ export interface SeoScanRun {
 export const getSeoScanRuns = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data: isAdmin, error: roleError } = await context.supabase.rpc(
-      "current_user_has_role",
-      { _role: "admin" },
-    );
-    if (roleError) throw roleError;
-    if (isAdmin !== true) throw new Response("Forbidden", { status: 403 });
+    await assertVerifiedAdmin(context);
 
 
     const { data, error } = await context.supabase
@@ -36,11 +32,7 @@ export const getSeoScanRuns = createServerFn({ method: "GET" })
 export const runSeoScanNow = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data: isAdmin, error } = await context.supabase.rpc("current_user_has_role", {
-      _role: "admin",
-    });
-    if (error) throw error;
-    if (isAdmin !== true) throw new Response("Forbidden", { status: 403 });
+    await assertVerifiedAdmin(context);
 
     const { runSeoAudit, recordSeoAudit } = await import("@/lib/seoAudit.server");
     const result = await recordSeoAudit(await runSeoAudit("https://digitalhygiene.app"));

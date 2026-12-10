@@ -62,6 +62,6 @@ export function writeDevice(badges: Badges, extras: Extras) {
   window.dispatchEvent(new Event("dh-progress-synced"));
 }
 
-export function asJson(v: Badges | Extras): Json {
-  return v as unknown as Json;
+export function asJson(v: Badges | Extras): NonNullable<Json> {
+  return v as unknown as NonNullable<Json>;
 }

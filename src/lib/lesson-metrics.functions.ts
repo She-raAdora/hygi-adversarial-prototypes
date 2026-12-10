@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { assertSessionVerified } from "@/lib/adminAssurance";
 
 export type MissedQuestionRow = {
   lessonId: string;
@@ -54,6 +55,7 @@ export const getLessonMetrics = createServerFn({ method: "GET" })
     );
     if (roleError) throw roleError;
     if (isAdmin !== true) return { allowed: false };
+    assertSessionVerified(context.claims);
 
     const { data, error } = await context.supabase
       .from("lesson_metric_events")

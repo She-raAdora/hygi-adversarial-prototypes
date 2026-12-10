@@ -24,6 +24,7 @@ export type Database = {
           threshold: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           abuse_enabled?: boolean
           abuse_threshold?: number
@@ -60,6 +61,7 @@ export type Database = {
           updated_at: string
           value: string
         }
+        ComputedFields: never
         Insert: {
           acknowledged_at?: string | null
           acknowledged_by?: string | null
@@ -102,14 +104,14 @@ export type Database = {
       }
       backlink_snapshots: {
         Row: {
-          anchors: Json
+          anchors: NonNullable<Json>
           authority_score: number | null
           captured_at: string
-          domains: Json
+          domains: NonNullable<Json>
           follow_links: number | null
           id: string
-          lost_domains: Json
-          new_domains: Json
+          lost_domains: NonNullable<Json>
+          new_domains: NonNullable<Json>
           nofollow_links: number | null
           referring_domains: number | null
           referring_ips: number | null
@@ -117,15 +119,16 @@ export type Database = {
           total_backlinks: number | null
           trust_score: number | null
         }
+        ComputedFields: never
         Insert: {
-          anchors?: Json
+          anchors?: NonNullable<Json>
           authority_score?: number | null
           captured_at?: string
-          domains?: Json
+          domains?: NonNullable<Json>
           follow_links?: number | null
           id?: string
-          lost_domains?: Json
-          new_domains?: Json
+          lost_domains?: NonNullable<Json>
+          new_domains?: NonNullable<Json>
           nofollow_links?: number | null
           referring_domains?: number | null
           referring_ips?: number | null
@@ -134,14 +137,14 @@ export type Database = {
           trust_score?: number | null
         }
         Update: {
-          anchors?: Json
+          anchors?: NonNullable<Json>
           authority_score?: number | null
           captured_at?: string
-          domains?: Json
+          domains?: NonNullable<Json>
           follow_links?: number | null
           id?: string
-          lost_domains?: Json
-          new_domains?: Json
+          lost_domains?: NonNullable<Json>
+          new_domains?: NonNullable<Json>
           nofollow_links?: number | null
           referring_domains?: number | null
           referring_ips?: number | null
@@ -161,6 +164,7 @@ export type Database = {
           updated_at: string
           value: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -190,6 +194,7 @@ export type Database = {
           kind: string
           message: string
         }
+        ComputedFields: never
         Insert: {
           captcha_verified?: boolean
           created_at?: string
@@ -218,6 +223,7 @@ export type Database = {
           updated_by: string | null
           upload_id: string
         }
+        ComputedFields: never
         Insert: {
           domain: string
           id?: string
@@ -255,6 +261,7 @@ export type Database = {
           id: string
           uploaded_at: string
         }
+        ComputedFields: never
         Insert: {
           created_by?: string
           domains?: string[]
@@ -280,6 +287,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           admin_role_emails?: boolean
           created_at?: string
@@ -296,23 +304,24 @@ export type Database = {
       }
       learner_progress: {
         Row: {
-          badges: Json
+          badges: NonNullable<Json>
           created_at: string
-          extras: Json
+          extras: NonNullable<Json>
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
-          badges?: Json
+          badges?: NonNullable<Json>
           created_at?: string
-          extras?: Json
+          extras?: NonNullable<Json>
           updated_at?: string
           user_id: string
         }
         Update: {
-          badges?: Json
+          badges?: NonNullable<Json>
           created_at?: string
-          extras?: Json
+          extras?: NonNullable<Json>
           updated_at?: string
           user_id?: string
         }
@@ -333,6 +342,7 @@ export type Database = {
           term: string | null
           utm_source: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -366,35 +376,36 @@ export type Database = {
       seo_scan_runs: {
         Row: {
           base_url: string
-          checks: Json
+          checks: NonNullable<Json>
           created_at: string
           failing_count: number
           id: string
           passing_count: number
           ran_at: string
-          regressions: Json
+          regressions: NonNullable<Json>
           status: string
         }
+        ComputedFields: never
         Insert: {
           base_url: string
-          checks?: Json
+          checks?: NonNullable<Json>
           created_at?: string
           failing_count?: number
           id?: string
           passing_count?: number
           ran_at?: string
-          regressions?: Json
+          regressions?: NonNullable<Json>
           status: string
         }
         Update: {
           base_url?: string
-          checks?: Json
+          checks?: NonNullable<Json>
           created_at?: string
           failing_count?: number
           id?: string
           passing_count?: number
           ran_at?: string
-          regressions?: Json
+          regressions?: NonNullable<Json>
           status?: string
         }
         Relationships: []
@@ -410,6 +421,7 @@ export type Database = {
           status: string
           threat_category: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string
@@ -439,6 +451,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -459,6 +472,10 @@ export type Database = {
     }
     Functions: {
       claim_first_admin_seat: { Args: { _user_id: string }; Returns: boolean }
+      current_session_is_verified: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       current_user_has_role: {
         Args: { _role: Database["public"]["Enums"]["app_role"] }
         Returns: boolean

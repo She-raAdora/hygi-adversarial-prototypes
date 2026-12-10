@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { assertVerifiedAdmin } from "@/lib/adminAssurance";
 import { raiseRiskAlerts } from "@/lib/backlink-alerting";
 
 export interface BacklinkSnapshot {
@@ -27,12 +28,7 @@ const SELECT_COLUMNS =
 export const getBacklinkSnapshots = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data: isAdmin, error: roleError } = await context.supabase.rpc(
-      "current_user_has_role",
-      { _role: "admin" },
-    );
-    if (roleError) throw roleError;
-    if (isAdmin !== true) throw new Response("Forbidden", { status: 403 });
+    await assertVerifiedAdmin(context);
 
     const { data, error } = await context.supabase
       .from("backlink_snapshots")
@@ -51,12 +47,7 @@ export const getBacklinkSnapshots = createServerFn({ method: "GET" })
 export const refreshBacklinkSnapshot = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data: isAdmin, error: roleError } = await context.supabase.rpc(
-      "current_user_has_role",
-      { _role: "admin" },
-    );
-    if (roleError) throw roleError;
-    if (isAdmin !== true) throw new Response("Forbidden", { status: 403 });
+    await assertVerifiedAdmin(context);
 
     const { fetchBacklinkReport } = await import("@/lib/backlinks.server");
 

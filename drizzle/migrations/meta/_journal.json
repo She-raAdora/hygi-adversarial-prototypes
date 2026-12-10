@@ -43,6 +43,13 @@
       "when": 1794203268659,
       "tag": "0005_disavow_spam_type_snapshot",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796893300619,
+      "tag": "0006_require_verified_admin_sessions",
+      "breakpoints": true
     }
   ]
 }
