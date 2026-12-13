@@ -7,6 +7,7 @@ import { lessons } from "@/lib/lessons";
 import { useProgress } from "@/lib/progress";
 import { socialImageMeta } from "@/lib/seo";
 import {
+  isLegacySocialEngineeringPass,
   isSocialEngineeringCredentialId,
   readSocialEngineeringModuleAnswers,
   SOCIAL_ENGINEERING_MODULES,
@@ -113,6 +114,7 @@ function SocialEngineeringDefensePage() {
   const [isIssuing, setIsIssuing] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
   const [certificateError, setCertificateError] = useState<string | null>(null);
+  const [hasLegacyPass, setHasLegacyPass] = useState(false);
   const issueCredential = useServerFn(issueSocialEngineeringCredential);
   const questions = SOCIAL_ENGINEERING_QUESTIONS;
 
@@ -121,6 +123,11 @@ function SocialEngineeringDefensePage() {
     setName(localStorage.getItem(NAME_KEY) ?? "");
     try {
       const stored = JSON.parse(localStorage.getItem(SOCIAL_ENGINEERING_RESULT_KEY) ?? "null") as SavedPass | null;
+      if (isLegacySocialEngineeringPass(stored)) {
+        // Keep the old record so the explanation stays until a checked credential replaces it.
+        setHasLegacyPass(true);
+        return;
+      }
       if (!stored?.passed || !isSocialEngineeringCredentialId(stored.credentialId)) {
         localStorage.removeItem(SOCIAL_ENGINEERING_RESULT_KEY);
         return;
@@ -173,6 +180,7 @@ function SocialEngineeringDefensePage() {
       localStorage.setItem(SOCIAL_ENGINEERING_RESULT_KEY, JSON.stringify(response.credential));
       window.dispatchEvent(new Event("dh-progress"));
       setSavedPass(response.credential);
+      setHasLegacyPass(false);
     } catch {
       setCertificateError("We could not issue your certificate. Check your connection and submit the assessment again.");
     } finally {
@@ -255,6 +263,7 @@ function SocialEngineeringDefensePage() {
           <div className="mt-5 flex flex-wrap justify-center gap-3"><Button onClick={download}><Download /> Download PNG</Button><Button variant="outline" onClick={print}><Printer /> Print</Button></div>
         </> : <>
           <p className="mt-4 text-sm text-muted-foreground">Complete all six lesson badges and pass the final scenario assessment to unlock this one-year certificate. {modules.length - completedModules.length} module{modules.length - completedModules.length === 1 ? "" : "s"} remaining{result?.passed ? ". Assessment passed; answer confirmation is required." : "; assessment not yet passed."}</p>
+          {hasLegacyPass && <p className="mx-auto mt-4 max-w-2xl rounded-md border border-primary/30 bg-primary/10 p-4 text-left text-sm" role="status"><strong className="font-semibold">Your earlier certificate needs to be confirmed again.</strong> Hygi now checks the answers behind every certificate, and a certificate saved on this device before that change can’t be confirmed. Your lesson badges are still here. To get a new certificate, retake the six module mini-quizzes above with every answer right, then pass the final assessment.</p>}
           {(isIssuing || isVerifying) && <p className="mt-3 text-sm text-muted-foreground" role="status">{isIssuing ? "Checking your answers and issuing the credential…" : "Verifying your saved credential…"}</p>}
           {certificateError && <p className="mx-auto mt-4 max-w-2xl text-sm text-destructive" role="alert">{certificateError}</p>}
         </>}

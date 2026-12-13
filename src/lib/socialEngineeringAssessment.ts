@@ -114,3 +114,18 @@ export function evaluateSocialEngineeringCredential(moduleAnswers: ModuleAnswers
 export function isSocialEngineeringCredentialId(value: unknown): value is string {
   return typeof value === "string" && /^HYGI-SE-[0-9A-F-]{36}$/.test(value);
 }
+
+/**
+ * A pass saved on this device before credentials were issued from checked answers.
+ * It is never proof of completion; it only tells the page to explain the re-check.
+ */
+export function isLegacySocialEngineeringPass(stored: unknown): boolean {
+  if (typeof stored !== "object" || stored === null) return false;
+  const pass = stored as { passed?: unknown; credentialId?: unknown };
+  return (
+    pass.passed === true &&
+    typeof pass.credentialId === "string" &&
+    pass.credentialId.startsWith("HYGI-SE-") &&
+    !isSocialEngineeringCredentialId(pass.credentialId)
+  );
+}
