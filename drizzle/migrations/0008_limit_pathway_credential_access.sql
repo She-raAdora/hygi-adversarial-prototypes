@@ -1,0 +1,1 @@
+REVOKE ALL ON public.pathway_credentials FROM anon, authenticated;
