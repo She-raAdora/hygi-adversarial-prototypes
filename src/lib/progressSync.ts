@@ -12,6 +12,8 @@ export const EXTRA_KEYS = [
   "dh-social-engineering-quiz-evidence-v1",
   "dh-social-engineering-cert-name",
   "dh-cert-name",
+  "dh-safety-response-credential-v1",
+  "dh-safety-response-quiz-evidence-v1",
   "hygi-five-door-v1",
   "hygi-sim-swap-review-v1",
 ] as const;

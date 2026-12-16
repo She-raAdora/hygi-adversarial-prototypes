@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
   BarChart3,
@@ -14,6 +15,7 @@ import {
   Users,
 } from "lucide-react";
 
+import { supabase } from "@/integrations/supabase/client";
 import { getSiteStats } from "@/lib/dashboard.functions";
 import { lessons } from "@/lib/lessons";
 import { LessonMetricsPanel } from "@/components/LessonMetricsPanel";
@@ -53,19 +55,19 @@ const quickLinks = [
 
 const pitchFiles = [
   {
-    href: "/pitch/Hygi_Pitch_Deck_v2.pdf",
+    file: "Hygi_Pitch_Deck_v2.pdf",
     label: "Pitch deck (v2)",
     hint: "12-slide PDF",
     icon: Presentation,
   },
   {
-    href: "/pitch/Hygi_One_Pager_v2.pdf",
+    file: "Hygi_One_Pager_v2.pdf",
     label: "One-pager (v2)",
     hint: "Executive summary PDF",
     icon: FileText,
   },
   {
-    href: "/pitch/Hygi_Talk_Track_v2.md",
+    file: "Hygi_Talk_Track_v2.md",
     label: "Talk track (v2)",
     hint: "Markdown speaker notes",
     icon: Mic,
@@ -89,6 +91,22 @@ function DashboardPage() {
     queryFn: () => fetchStats(),
     staleTime: 60_000,
   });
+  const [pitchError, setPitchError] = useState<string | null>(null);
+  // Files live in private storage; the database only releases them to verified admins.
+  const downloadPitch = async (file: string) => {
+    setPitchError(null);
+    const { data: blob, error } = await supabase.storage.from("pitch-materials").download(file);
+    if (error || !blob) {
+      setPitchError("Couldn't download that file. Administrator access with a confirmed authenticator code is required.");
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = file;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
 
   return (
     <main id="main-content" className="mx-auto max-w-5xl px-6 py-16">
@@ -177,35 +195,43 @@ function DashboardPage() {
         ))}
       </ul>
 
-      <h2 className="mt-14 text-xl font-semibold tracking-tight">Pitch bundle</h2>
-      <p className="mt-2 text-sm text-muted-foreground">
-        Latest version, matching the modernized curriculum and NIST/CISA sourcing.
-      </p>
-      <ul className="mt-4 grid gap-3 sm:grid-cols-2">
-        {pitchFiles.map(({ href, label, hint, icon: Icon }) => (
-          <li key={href}>
-            <a
-              href={href}
-              download
-              className="flex items-start gap-3 rounded-2xl border border-border bg-card p-4 text-sm font-medium transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-            >
-              <span
-                aria-hidden="true"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
-                style={{ background: "var(--gradient-soft)" }}
-              >
-                <Icon className="h-4 w-4" />
-              </span>
-              <span>
-                {label}
-                <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
-                  {hint}
-                </span>
-              </span>
-            </a>
-          </li>
-        ))}
-      </ul>
+      {data?.allowed ? (
+        <>
+          <h2 className="mt-14 text-xl font-semibold tracking-tight">Pitch bundle</h2>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Latest version, matching the modernized curriculum and NIST/CISA sourcing. Private:
+            only verified administrators can download these.
+          </p>
+          <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+            {pitchFiles.map(({ file, label, hint, icon: Icon }) => (
+              <li key={file}>
+                <button
+                  type="button"
+                  onClick={() => void downloadPitch(file)}
+                  className="flex w-full items-start gap-3 rounded-2xl border border-border bg-card p-4 text-left text-sm font-medium transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+                    style={{ background: "var(--gradient-soft)" }}
+                  >
+                    <Icon className="h-4 w-4" />
+                  </span>
+                  <span>
+                    {label}
+                    <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
+                      {hint}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {pitchError ? (
+            <p role="alert" className="mt-3 text-sm text-destructive-strong">{pitchError}</p>
+          ) : null}
+        </>
+      ) : null}
 
 
 

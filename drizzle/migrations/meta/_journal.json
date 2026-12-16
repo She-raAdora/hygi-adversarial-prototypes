@@ -64,6 +64,13 @@
       "when": 1797183154943,
       "tag": "0008_limit_pathway_credential_access",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797402254030,
+      "tag": "0009_protect_pitch_and_safety_credentials",
+      "breakpoints": true
     }
   ]
 }

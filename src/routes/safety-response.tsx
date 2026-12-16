@@ -1,10 +1,21 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { Award, CheckCircle2, CircleDashed, Download, Printer } from "lucide-react";
 import { lessons } from "@/lib/lessons";
 import { getPathway } from "@/lib/pathways";
 import { useProgress } from "@/lib/progress";
 import { socialImageMeta } from "@/lib/seo";
+import {
+  isSafetyResponseCredentialId,
+  readSafetyResponseAnswers,
+  SAFETY_RESPONSE_RESULT_KEY,
+  type SafetyResponseCredential,
+} from "@/lib/safetyResponseCredential";
+import {
+  getSafetyResponseCredential,
+  issueSafetyResponseCredential,
+} from "@/lib/safetyResponseCredential.functions";
 
 const TITLE = "Safety & Response Pathway — Hygi";
 const DESC =
@@ -27,7 +38,7 @@ export const Route = createFileRoute("/safety-response")({
   component: SafetyResponsePage,
 });
 
-function drawCertificate(name: string, count: number, date: string) {
+function drawCertificate(name: string, count: number, date: string, credentialId: string) {
   const c = document.createElement("canvas");
   c.width = 1600;
   c.height = 1130;
@@ -68,7 +79,9 @@ function drawCertificate(name: string, count: number, date: string) {
   x.font = "26px Georgia, serif";
   x.fillText("Online abuse · Harassment · Account takeover · Identity theft recovery", 800, 785);
   x.font = "28px Georgia, serif";
-  x.fillText(`Awarded ${date}`, 800, 900);
+  x.fillText(`Awarded ${date}`, 800, 880);
+  x.font = "22px Georgia, serif";
+  x.fillText(`Credential ${credentialId}`, 800, 925);
   x.fillStyle = gold;
   x.font = "24px Georgia, serif";
   x.fillText("digitalhygiene.app/safety-response", 800, 980);
@@ -82,20 +95,81 @@ function SafetyResponsePage() {
   const done = items.filter((l) => (progress[l.id] ?? 0) >= l.quiz.length);
   const complete = done.length === items.length;
   const [name, setName] = useState("");
-  useEffect(() => setName(localStorage.getItem(NAME_KEY) ?? ""), []);
-  const date = new Date().toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
+  const [credential, setCredential] = useState<SafetyResponseCredential | null>(null);
+  const [verified, setVerified] = useState<Set<string>>(new Set());
+  const [needRetake, setNeedRetake] = useState<string[]>([]);
+  const [isChecking, setIsChecking] = useState(false);
+  const [certificateError, setCertificateError] = useState<string | null>(null);
+  const issueCredential = useServerFn(issueSafetyResponseCredential);
+
+  useEffect(() => {
+    let cancelled = false;
+    setName(localStorage.getItem(NAME_KEY) ?? "");
+    setVerified(new Set(Object.keys(readSafetyResponseAnswers())));
+    let storedId: unknown;
+    try {
+      storedId = (JSON.parse(localStorage.getItem(SAFETY_RESPONSE_RESULT_KEY) ?? "null") as { credentialId?: unknown } | null)?.credentialId;
+    } catch {
+      storedId = undefined;
+    }
+    if (!isSafetyResponseCredentialId(storedId)) {
+      localStorage.removeItem(SAFETY_RESPONSE_RESULT_KEY);
+      return;
+    }
+    setIsChecking(true);
+    void getSafetyResponseCredential({ data: { credentialId: storedId } })
+      .then((found) => {
+        if (cancelled) return;
+        if (found) setCredential(found);
+        else localStorage.removeItem(SAFETY_RESPONSE_RESULT_KEY);
+      })
+      .catch(() => {
+        if (!cancelled) setCertificateError("We could not verify the saved certificate. Please check your connection and reload.");
+      })
+      .finally(() => {
+        if (!cancelled) setIsChecking(false);
+      });
+    return () => { cancelled = true; };
+  }, []);
+
+  // Badges earned before answers were checked have no saved answers to verify.
+  const unverified = done.filter((l) => !verified.has(l.id));
+  const retakeList = needRetake.length > 0 ? items.filter((l) => needRetake.includes(l.id)) : unverified;
+  const date = new Date(credential?.completedAt ?? Date.now()).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
+
+  const claim = async () => {
+    setCertificateError(null);
+    setNeedRetake([]);
+    setIsChecking(true);
+    try {
+      const response = await issueCredential({ data: { answers: readSafetyResponseAnswers() } });
+      if (!response.issued) {
+        setNeedRetake(response.missing);
+        return;
+      }
+      localStorage.setItem(SAFETY_RESPONSE_RESULT_KEY, JSON.stringify(response.credential));
+      window.dispatchEvent(new Event("dh-progress"));
+      setCredential(response.credential);
+    } catch {
+      setCertificateError("We could not issue your certificate. Check your connection and try again.");
+    } finally {
+      setIsChecking(false);
+    }
+  };
 
   const download = () => {
+    if (!credential) return;
     localStorage.setItem(NAME_KEY, name); window.dispatchEvent(new Event("dh-progress"));
-    const url = drawCertificate(name.trim(), items.length, date).toDataURL("image/png");
+    const url = drawCertificate(name.trim(), items.length, date, credential.credentialId).toDataURL("image/png");
     const a = document.createElement("a");
     a.href = url;
     a.download = "Hygi-Safety-Response-Certificate.png";
     a.click();
   };
   const print = () => {
+    if (!credential) return;
     localStorage.setItem(NAME_KEY, name); window.dispatchEvent(new Event("dh-progress"));
-    const url = drawCertificate(name.trim(), items.length, date).toDataURL("image/png");
+    const url = drawCertificate(name.trim(), items.length, date, credential.credentialId).toDataURL("image/png");
     const w = window.open("");
     if (!w) return download();
     w.document.write(`<title>Certificate</title><img src="${url}" alt="Safety &amp; Response pathway completion certificate" style="width:100%" onload="window.print()">`);
@@ -150,9 +224,10 @@ function SafetyResponsePage() {
       <section aria-labelledby="cert" className="mt-10 rounded-3xl border border-primary/30 bg-card p-8 text-center" style={{ boxShadow: "var(--shadow-soft)" }}>
         <Award className="mx-auto h-10 w-10 text-primary" />
         <h2 id="cert" className="mt-3 text-2xl font-semibold tracking-tight">Completion certificate</h2>
-        {complete ? (
+        {credential ? (
           <>
-            <p className="mt-2 text-sm text-muted-foreground">You've earned every badge in this pathway. Add your name as you'd like it shown.</p>
+            <p className="mt-2 text-sm text-muted-foreground">Hygi checked your quiz answers for every lesson in this pathway. Add your name as you'd like it shown.</p>
+            <p className="mt-1 text-xs text-muted-foreground">Credential {credential.credentialId}</p>
             <label className="mx-auto mt-5 block max-w-sm text-left text-sm">
               Name on certificate
               <input
@@ -172,11 +247,42 @@ function SafetyResponsePage() {
               </button>
             </div>
           </>
+        ) : complete ? (
+          <>
+            <p className="mt-2 text-sm text-muted-foreground">
+              You've earned every badge in this pathway. Hygi checks your quiz answers before issuing the certificate.
+            </p>
+            <button
+              type="button"
+              onClick={claim}
+              disabled={isChecking}
+              className="mt-5 inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground disabled:opacity-60"
+            >
+              <Award className="h-4 w-4" /> {isChecking ? "Checking your answers…" : "Check my answers and get my certificate"}
+            </button>
+          </>
         ) : (
           <p className="mt-2 text-sm text-muted-foreground">
             Earn all {items.length} badges above to unlock your certificate. {items.length - done.length} to go.
           </p>
         )}
+        {!credential && retakeList.length > 0 ? (
+          <div role="status" className="mx-auto mt-5 max-w-xl rounded-2xl border border-border bg-background p-4 text-left text-sm">
+            <p className="font-medium">A quick retake is needed for {retakeList.length === 1 ? "1 lesson" : `${retakeList.length} lessons`}</p>
+            <p className="mt-1 text-muted-foreground">
+              Certificates are now issued only after Hygi checks your quiz answers. Your badges are kept, but these
+              mini-quizzes were passed before that check existed, so please retake them:
+            </p>
+            <ul className="mt-2 list-disc space-y-1 pl-5">
+              {retakeList.map((l) => (
+                <li key={l.id}>
+                  <Link to="/lesson/$id" params={{ id: l.id }} className="text-primary underline">{l.title}</Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        {certificateError ? <p role="alert" className="mt-4 text-sm text-destructive-strong">{certificateError}</p> : null}
       </section>
 
       <p className="mt-8 text-sm text-muted-foreground">
