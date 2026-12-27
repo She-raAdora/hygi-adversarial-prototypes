@@ -19,12 +19,9 @@ export const getSiteStats = createServerFn({ method: "GET" })
     }
     assertSessionVerified(context.claims);
 
-    const [requests, recentRequests, scans] = await Promise.all([
-      context.supabase.from("contact_requests").select("id", { count: "exact", head: true }),
-      context.supabase
-        .from("contact_requests")
-        .select("id", { count: "exact", head: true })
-        .gte("created_at", new Date(Date.now() - 7 * 864e5).toISOString()),
+    // Counts only: verified admins cannot read contact emails or messages.
+    const [counts, scans] = await Promise.all([
+      context.supabase.rpc("contact_request_counts"),
       context.supabase
         .from("seo_scan_runs")
         .select("ran_at, status, failing_count, passing_count")
@@ -32,12 +29,14 @@ export const getSiteStats = createServerFn({ method: "GET" })
         .limit(1),
     ]);
 
+    if (counts.error) throw counts.error;
+    const contactCounts = counts.data?.[0] ?? null;
     const latestScan = scans.data?.[0] ?? null;
     return {
       allowed: true as const,
       email,
-      contactRequests: requests.count ?? 0,
-      contactRequestsLast7Days: recentRequests.count ?? 0,
+      contactRequests: Number(contactCounts?.total ?? 0),
+      contactRequestsLast7Days: Number(contactCounts?.last_7_days ?? 0),
       latestScan: latestScan
         ? {
             ranAt: latestScan.ran_at,

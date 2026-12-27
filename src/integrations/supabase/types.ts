@@ -528,6 +528,13 @@ export type Database = {
     }
     Functions: {
       claim_first_admin_seat: { Args: { _user_id: string }; Returns: boolean }
+      contact_request_counts: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          last_7_days: number
+          total: number
+        }[]
+      }
       current_session_is_verified: {
         Args: Record<PropertyKey, never>
         Returns: boolean
