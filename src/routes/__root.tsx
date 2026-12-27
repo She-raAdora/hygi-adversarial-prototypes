@@ -40,17 +40,20 @@ const AnalyticsDebugPanel = lazy(() =>
 function HelpChatSlot() {
   const [requested, setRequested] = useState(false);
 
+  // Keep the lightweight launcher in the same floating slot as the loaded chat.
+  const launcher = (open: boolean) => (
+    <div className="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-3 print:hidden">
+      <HelpChatButton open={open} onClick={() => setRequested(!open)} />
+    </div>
+  );
+
   if (!requested) {
-    return <HelpChatButton open={false} onClick={() => setRequested(true)} />;
+    return launcher(false);
   }
 
   return (
-    <ClientOnly
-      fallback={<HelpChatButton open onClick={() => setRequested(false)} />}
-    >
-      <Suspense
-        fallback={<HelpChatButton open onClick={() => setRequested(false)} />}
-      >
+    <ClientOnly fallback={launcher(true)}>
+      <Suspense fallback={launcher(true)}>
         <HelpChat initialOpen />
       </Suspense>
     </ClientOnly>
