@@ -1,10 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import {
   Outlet,
   Link,
   createRootRouteWithContext,
   useRouter,
+  ClientOnly,
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
@@ -14,13 +15,65 @@ import appCss from "../styles.css?url";
 import { captureAttribution } from "@/lib/attribution";
 import { SiteHeader } from "@/components/SiteHeader";
 import { Analytics } from "@/components/Analytics";
-import { AnalyticsDebugPanel } from "@/components/AnalyticsDebugPanel";
 import { ConsentBanner } from "@/components/ConsentBanner";
 import { openConsentBanner } from "@/lib/consent";
-import { HelpChat } from "@/components/HelpChat";
 import { appleSplashLinks } from "@/lib/splashLinks";
 import { supabase } from "@/integrations/supabase/client";
 import { ProgressSync } from "@/components/ProgressSync";
+import { HelpChatButton } from "@/components/HelpChatButton";
+import { isAnalyticsDebugEnabled } from "@/lib/analyticsDebug";
+
+// These panels are closed for nearly every visit. Keep their AI, markdown and
+// debug tooling out of the initial route graph so first interactions do not
+// compete with module evaluation.
+const HelpChat = lazy(() =>
+  import("@/components/HelpChat").then(({ HelpChat: component }) => ({
+    default: component,
+  })),
+);
+const AnalyticsDebugPanel = lazy(() =>
+  import("@/components/AnalyticsDebugPanel").then(({ AnalyticsDebugPanel: component }) => ({
+    default: component,
+  })),
+);
+
+function HelpChatSlot() {
+  const [requested, setRequested] = useState(false);
+
+  if (!requested) {
+    return <HelpChatButton open={false} onClick={() => setRequested(true)} />;
+  }
+
+  return (
+    <ClientOnly
+      fallback={<HelpChatButton open onClick={() => setRequested(false)} />}
+    >
+      <Suspense
+        fallback={<HelpChatButton open onClick={() => setRequested(false)} />}
+      >
+        <HelpChat initialOpen />
+      </Suspense>
+    </ClientOnly>
+  );
+}
+
+function AnalyticsDebugSlot() {
+  const [enabled, setEnabled] = useState(false);
+
+  useEffect(() => {
+    setEnabled(isAnalyticsDebugEnabled());
+  }, []);
+
+  if (!enabled) return null;
+
+  return (
+    <ClientOnly fallback={null}>
+      <Suspense fallback={null}>
+        <AnalyticsDebugPanel />
+      </Suspense>
+    </ClientOnly>
+  );
+}
 
 function NotFoundComponent() {
   return (
@@ -195,7 +248,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <Analytics />
       <ProgressSync />
-      <AnalyticsDebugPanel />
+      <AnalyticsDebugSlot />
       <div className="min-h-dvh bg-background text-foreground">
         <a
           href="#main-content"
@@ -259,7 +312,7 @@ function RootComponent() {
           </div>
         </footer>
         <ConsentBanner />
-        <HelpChat />
+        <HelpChatSlot />
       </div>
     </QueryClientProvider>
   );

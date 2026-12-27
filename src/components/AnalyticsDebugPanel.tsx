@@ -8,18 +8,11 @@ import { useEventLog, clearEventLog, type LoggedEvent } from "@/lib/eventLog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { ANALYTICS_DEBUG_STORAGE_KEY, isAnalyticsDebugEnabled } from "@/lib/analyticsDebug";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
 
-const STORAGE_KEY = "hygi-analytics-debug-open";
-
-function isDebugEnabled() {
-  if (typeof window === "undefined") return false;
-  return (
-    window.location.search.includes("debug=analytics") ||
-    localStorage.getItem(STORAGE_KEY) === "true"
-  );
-}
+const STORAGE_KEY = ANALYTICS_DEBUG_STORAGE_KEY;
 
 function formatTime(iso: string) {
   const d = new Date(iso);
@@ -82,7 +75,7 @@ export function AnalyticsDebugPanel() {
 
 
   useEffect(() => {
-    const enabled = isDebugEnabled();
+    const enabled = isAnalyticsDebugEnabled();
     setEnabled(enabled);
     setOpen(enabled);
     if (enabled) {

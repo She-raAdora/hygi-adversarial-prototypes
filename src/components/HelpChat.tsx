@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
-import { MessageCircleQuestion, RotateCcw, X } from "lucide-react";
+import { RotateCcw, X } from "lucide-react";
 
 import {
   Conversation,
   ConversationContent,
   ConversationScrollButton,
 } from "@/components/ai-elements/conversation";
-import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
+import { Message, MessageContent } from "@/components/ai-elements/message";
+import { MessageResponse } from "@/components/ai-elements/message-response";
 import {
   PromptInput,
   PromptInputFooter,
@@ -18,6 +19,7 @@ import {
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
+import { HelpChatButton } from "@/components/HelpChatButton";
 
 const STORAGE_KEY = "hygi-help-chat";
 
@@ -279,8 +281,8 @@ function ChatPanel({
 }
 
 /** Floating help assistant, scoped to Hygi. course content, glossary and the guide. */
-export function HelpChat() {
-  const [open, setOpen] = useState(false);
+export function HelpChat({ initialOpen = false }: { initialOpen?: boolean }) {
+  const [open, setOpen] = useState(initialOpen);
   const [initialMessages, setInitialMessages] = useState<UIMessage[] | null>(null);
   const toggleRef = useRef<HTMLButtonElement | null>(null);
   const panelId = "hygi-help-panel";
@@ -299,23 +301,11 @@ export function HelpChat() {
       {open && initialMessages ? (
         <ChatPanel initialMessages={initialMessages} onClose={closePanel} panelId={panelId} />
       ) : null}
-      <button
-        type="button"
-        ref={toggleRef}
+      <HelpChatButton
+        open={open}
         onClick={() => setOpen((value) => !value)}
-        aria-expanded={open}
-        aria-controls={panelId}
-        aria-haspopup="dialog"
-        aria-label={open ? "Close help chat" : "Open help chat"}
-        className="flex h-14 w-14 min-h-14 min-w-14 items-center justify-center rounded-full text-primary-foreground transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-        style={{ background: "var(--gradient-hero)", boxShadow: "var(--shadow-glow)" }}
-      >
-        {open ? (
-          <X className="h-6 w-6" aria-hidden="true" />
-        ) : (
-          <MessageCircleQuestion className="h-6 w-6" aria-hidden="true" />
-        )}
-      </button>
+        buttonRef={toggleRef}
+      />
     </div>
   );
 }
