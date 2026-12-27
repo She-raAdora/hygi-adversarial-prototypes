@@ -92,6 +92,13 @@
       "when": 1798400669628,
       "tag": "0012_tighten_contact_and_review_records",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798401851084,
+      "tag": "0013_trustworthy_monitoring_records",
+      "breakpoints": true
     }
   ]
 }

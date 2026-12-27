@@ -88,7 +88,10 @@ export const refreshBacklinkSnapshot = createServerFn({ method: "POST" })
       ? [...previousDomains].filter((d) => !currentDomains.has(d))
       : [];
 
-    const { data: inserted, error: insertError } = await context.supabase
+    // Readings are written by the server only, so they always come from the
+    // report fetched above; signed-in sessions cannot insert snapshots directly.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: inserted, error: insertError } = await supabaseAdmin
       .from("backlink_snapshots")
       .insert({
         target: TARGET,
