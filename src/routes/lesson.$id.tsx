@@ -20,6 +20,7 @@ import { AiAgencyPractice } from "@/components/AiAgencyPractice";
 import { AiPermissionPractice } from "@/components/AiPermissionPractice";
 import { saveSocialEngineeringModuleAnswers } from "@/lib/socialEngineeringAssessment";
 import { saveSafetyResponseAnswers } from "@/lib/safetyResponseCredential";
+import { saveBadgeAnswers } from "@/lib/badgeEvidence";
 
 import { recordOnboardingStart, recordQuestionResult, recordQuizComplete } from "@/lib/metrics";
 import { pathwayOf, pathwayChipStyle } from "@/lib/pathways";
@@ -718,6 +719,8 @@ function Quiz({
               0,
             );
             const passed = finalScore === total;
+            // Kept so the server can grade the answers before saving the badge to an account.
+            saveBadgeAnswers(lesson.id, nextPicks);
             trackQuizComplete({
               lessonId: lesson.id,
               lessonTitle: lesson.title,

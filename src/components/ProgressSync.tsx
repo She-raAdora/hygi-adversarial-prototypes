@@ -1,6 +1,9 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { useServerFn } from "@tanstack/react-start";
 
 import { supabase } from "@/integrations/supabase/client";
+import { readBadgeAnswers } from "@/lib/badgeEvidence";
+import { saveEarnedBadges } from "@/lib/badges.functions";
 import {
   asJson,
   mergeBadges,
@@ -13,16 +16,28 @@ import {
 
 /** Invisible: merges device progress into the account on sign-in, then saves changes. */
 export function ProgressSync() {
+  const saveBadges = useServerFn(saveEarnedBadges);
+  const saveBadgesRef = useRef(saveBadges);
+  saveBadgesRef.current = saveBadges;
+
   useEffect(() => {
     let userId: string | null = null;
     let timer: ReturnType<typeof setTimeout> | undefined;
 
     const push = async () => {
       if (!userId) return;
-      const { badges, extras } = readDevice();
+      const { extras } = readDevice();
       await supabase
         .from("learner_progress")
-        .upsert({ user_id: userId, badges: asJson(badges), extras: asJson(extras) });
+        .upsert({ user_id: userId, extras: asJson(extras) });
+      // Badge scores reach the account only through the server, which grades the answers itself.
+      const answers = readBadgeAnswers();
+      if (Object.keys(answers).length === 0) return;
+      try {
+        await saveBadgesRef.current({ data: { answers } });
+      } catch {
+        // Retried on the next progress change or sign-in.
+      }
     };
     const schedulePush = () => {
       if (!userId) return;

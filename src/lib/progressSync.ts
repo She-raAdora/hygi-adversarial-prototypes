@@ -16,6 +16,7 @@ export const EXTRA_KEYS = [
   "dh-safety-response-quiz-evidence-v1",
   "hygi-five-door-v1",
   "hygi-sim-swap-review-v1",
+  "dh-badge-evidence-v1",
 ] as const;
 
 export type Badges = Record<string, number>;

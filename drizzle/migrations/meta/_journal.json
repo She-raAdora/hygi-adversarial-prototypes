@@ -99,6 +99,13 @@
       "when": 1798401851084,
       "tag": "0013_trustworthy_monitoring_records",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798403223867,
+      "tag": "0014_server_graded_badges",
+      "breakpoints": true
     }
   ]
 }
