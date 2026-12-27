@@ -71,6 +71,20 @@
       "when": 1797402254030,
       "tag": "0009_protect_pitch_and_safety_credentials",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798398025566,
+      "tag": "0010_audit_pitch_material_downloads",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798398274673,
+      "tag": "0011_lock_pitch_download_audit_writes",
+      "breakpoints": true
     }
   ]
 }

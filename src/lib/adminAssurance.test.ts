@@ -42,6 +42,7 @@ describe("monitoring, alerts, trusted links and scans require the extra verifica
     "src/lib/seo-monitor.functions.ts": ["getSeoScanRuns", "runSeoScanNow"],
     "src/lib/dashboard.functions.ts": ["getSiteStats"],
     "src/lib/lesson-metrics.functions.ts": ["getLessonMetrics"],
+    "src/lib/pitch-materials.functions.ts": ["downloadPitchMaterial", "getPitchMaterialDownloads"],
   };
 
   for (const [file, names] of Object.entries(guarded)) {

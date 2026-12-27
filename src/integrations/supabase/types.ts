@@ -404,6 +404,31 @@ export type Database = {
         }
         Relationships: []
       }
+      pitch_material_downloads: {
+        Row: {
+          admin_email: string | null
+          admin_user_id: string
+          downloaded_at: string
+          file_name: string
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_email?: string | null
+          admin_user_id: string
+          downloaded_at?: string
+          file_name: string
+          id?: string
+        }
+        Update: {
+          admin_email?: string | null
+          admin_user_id?: string
+          downloaded_at?: string
+          file_name?: string
+          id?: string
+        }
+        Relationships: []
+      }
       seo_scan_runs: {
         Row: {
           base_url: string

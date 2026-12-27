@@ -40,3 +40,5 @@
 - [x] Under-13 age check at sign-up
 - [x] Free account: saved badges, certificates, pathway progress + auto carry-over
 - [x] Security check (Nov 1)
+
+- [x] Add an administrator-only pitch-material download audit log; server records file, administrator identity and time, dashboard review pages are protected by authenticator verification, 96 tests passed, and verified/password-only database access checks passed. Browser download completion remains unchecked because the temporary test session could not enroll an authenticator.

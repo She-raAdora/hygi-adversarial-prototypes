@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -13,10 +13,15 @@ import {
   Settings,
   ShieldCheck,
   Users,
+  type LucideIcon,
 } from "lucide-react";
 
-import { supabase } from "@/integrations/supabase/client";
 import { getSiteStats } from "@/lib/dashboard.functions";
+import {
+  downloadPitchMaterial,
+  getPitchMaterialDownloads,
+} from "@/lib/pitch-materials.functions";
+import { getPitchMaterial, PITCH_MATERIALS, type PitchMaterialFile } from "@/lib/pitchMaterials";
 import { lessons } from "@/lib/lessons";
 import { LessonMetricsPanel } from "@/components/LessonMetricsPanel";
 
@@ -53,26 +58,11 @@ const quickLinks = [
   { to: "/lessons", label: "View the curriculum", icon: ShieldCheck },
 ] as const;
 
-const pitchFiles = [
-  {
-    file: "Hygi_Pitch_Deck_v2.pdf",
-    label: "Pitch deck (v2)",
-    hint: "12-slide PDF",
-    icon: Presentation,
-  },
-  {
-    file: "Hygi_One_Pager_v2.pdf",
-    label: "One-pager (v2)",
-    hint: "Executive summary PDF",
-    icon: FileText,
-  },
-  {
-    file: "Hygi_Talk_Track_v2.md",
-    label: "Talk track (v2)",
-    hint: "Markdown speaker notes",
-    icon: Mic,
-  },
-] as const;
+const pitchIcons: Record<PitchMaterialFile, LucideIcon> = {
+  "Hygi_Pitch_Deck_v2.pdf": Presentation,
+  "Hygi_One_Pager_v2.pdf": FileText,
+  "Hygi_Talk_Track_v2.md": Mic,
+};
 
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
@@ -85,28 +75,52 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
 }
 
 function DashboardPage() {
+  const queryClient = useQueryClient();
   const fetchStats = useServerFn(getSiteStats);
+  const fetchPitchDownloads = useServerFn(getPitchMaterialDownloads);
+  const downloadPitch = useServerFn(downloadPitchMaterial);
   const { data, isPending, isError } = useQuery({
     queryKey: ["site-stats"],
     queryFn: () => fetchStats(),
     staleTime: 60_000,
   });
   const [pitchError, setPitchError] = useState<string | null>(null);
-  // Files live in private storage; the database only releases them to verified admins.
-  const downloadPitch = async (file: string) => {
-    setPitchError(null);
-    const { data: blob, error } = await supabase.storage.from("pitch-materials").download(file);
-    if (error || !blob) {
-      setPitchError("Couldn't download that file. Administrator access with a confirmed authenticator code is required.");
-      return;
-    }
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = file;
-    anchor.click();
-    URL.revokeObjectURL(url);
-  };
+  const [historyPage, setHistoryPage] = useState(0);
+  const historyQuery = useQuery({
+    queryKey: ["pitch-material-downloads", historyPage],
+    queryFn: () => fetchPitchDownloads({ data: { page: historyPage } }),
+    enabled: data?.allowed === true,
+  });
+  const downloadMutation = useMutation({
+    mutationFn: (file: PitchMaterialFile) => downloadPitch({ data: { file } }),
+    onSuccess: (result) => {
+      try {
+        const bytes = Uint8Array.from(atob(result.base64), (character) => character.charCodeAt(0));
+        const blob = new Blob([bytes], { type: result.contentType });
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = result.fileName;
+        anchor.click();
+        URL.revokeObjectURL(url);
+      } catch {
+        setPitchError("The file was recorded, but your browser couldn't save it. Try again.");
+        return;
+      }
+      setPitchError(null);
+      setHistoryPage(0);
+      void queryClient.invalidateQueries({ queryKey: ["pitch-material-downloads"] });
+    },
+    onError: () => {
+      setPitchError(
+        "Couldn't download that file. Administrator access with a confirmed authenticator code is required.",
+      );
+    },
+  });
+  const history = historyQuery.data;
+  const hasNextHistoryPage = history
+    ? (history.page + 1) * history.pageSize < history.total
+    : false;
 
   return (
     <main id="main-content" className="mx-auto max-w-5xl px-6 py-16">
@@ -203,33 +217,111 @@ function DashboardPage() {
             only verified administrators can download these.
           </p>
           <ul className="mt-4 grid gap-3 sm:grid-cols-2">
-            {pitchFiles.map(({ file, label, hint, icon: Icon }) => (
-              <li key={file}>
-                <button
-                  type="button"
-                  onClick={() => void downloadPitch(file)}
-                  className="flex w-full items-start gap-3 rounded-2xl border border-border bg-card p-4 text-left text-sm font-medium transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
-                    style={{ background: "var(--gradient-soft)" }}
+            {PITCH_MATERIALS.map(({ file, label, hint }) => {
+              const Icon = pitchIcons[file];
+              return (
+                <li key={file}>
+                  <button
+                    type="button"
+                    onClick={() => downloadMutation.mutate(file)}
+                    disabled={downloadMutation.isPending}
+                    className="flex w-full items-start gap-3 rounded-2xl border border-border bg-card p-4 text-left text-sm font-medium transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-60"
                   >
-                    <Icon className="h-4 w-4" />
-                  </span>
-                  <span>
-                    {label}
-                    <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
-                      {hint}
+                    <span
+                      aria-hidden="true"
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+                      style={{ background: "var(--gradient-soft)" }}
+                    >
+                      <Icon className="h-4 w-4" />
                     </span>
-                  </span>
-                </button>
-              </li>
-            ))}
+                    <span>
+                      {label}
+                      <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
+                        {hint}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
           </ul>
+          {downloadMutation.isPending ? (
+            <p role="status" className="mt-3 text-sm text-muted-foreground">
+              Preparing your private download…
+            </p>
+          ) : null}
           {pitchError ? (
             <p role="alert" className="mt-3 text-sm text-destructive-strong">{pitchError}</p>
           ) : null}
+
+          <section aria-labelledby="pitch-download-history" className="mt-10 border-t border-border pt-8">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 id="pitch-download-history" className="text-xl font-semibold tracking-tight">
+                  Download history
+                </h2>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Who downloaded each private file, newest first.
+                </p>
+              </div>
+              {history ? (
+                <p className="text-xs text-muted-foreground">{history.total} total</p>
+              ) : null}
+            </div>
+            {historyQuery.isPending ? (
+              <p role="status" className="mt-4 text-sm text-muted-foreground">
+                Loading download history…
+              </p>
+            ) : historyQuery.isError ? (
+              <p role="alert" className="mt-4 text-sm text-destructive-strong">
+                Couldn't load download history. Try again.
+              </p>
+            ) : history?.entries.length ? (
+              <>
+                <ul className="mt-4 divide-y divide-border rounded-2xl border border-border bg-card">
+                  {history.entries.map((entry) => (
+                    <li key={entry.id} className="p-4">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <p className="text-sm font-medium">
+                          {getPitchMaterial(entry.fileName)?.label ?? entry.fileName}
+                        </p>
+                        <time
+                          dateTime={entry.downloadedAt}
+                          className="text-xs text-muted-foreground"
+                        >
+                          {new Date(entry.downloadedAt).toLocaleString()}
+                        </time>
+                      </div>
+                      <p className="mt-1 break-words text-xs text-muted-foreground">
+                        {entry.adminEmail ?? `Administrator account ${entry.adminUserId.slice(0, 8)}…`}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-4 flex items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setHistoryPage((page) => Math.max(0, page - 1))}
+                    disabled={historyPage === 0 || historyQuery.isFetching}
+                    className="rounded-xl border border-input px-3 py-2 text-sm font-medium transition-colors hover:bg-accent disabled:opacity-50"
+                  >
+                    Previous
+                  </button>
+                  <p className="text-xs text-muted-foreground">Page {historyPage + 1}</p>
+                  <button
+                    type="button"
+                    onClick={() => setHistoryPage((page) => page + 1)}
+                    disabled={!hasNextHistoryPage || historyQuery.isFetching}
+                    className="rounded-xl border border-input px-3 py-2 text-sm font-medium transition-colors hover:bg-accent disabled:opacity-50"
+                  >
+                    Next
+                  </button>
+                </div>
+              </>
+            ) : (
+              <p className="mt-4 text-sm text-muted-foreground">No downloads recorded yet.</p>
+            )}
+          </section>
         </>
       ) : null}
 

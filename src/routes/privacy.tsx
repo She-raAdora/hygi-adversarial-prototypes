@@ -39,7 +39,7 @@ export const Route = createFileRoute("/privacy")({
             "How Hygi handles your data: lessons work without an account, a free account saves your email, progress and certificate names, and usage is measured anonymously.",
           url: "https://digitalhygiene.app/privacy",
           inLanguage: "en",
-          dateModified: "2026-08-07",
+          dateModified: "2026-12-27",
           isPartOf: { "@type": "WebSite", name: "Hygi", url: "https://digitalhygiene.app" },
           publisher: { "@type": "Organization", name: "NorthBridge" },
         }),
@@ -49,7 +49,7 @@ export const Route = createFileRoute("/privacy")({
   component: PrivacyPage,
 });
 
-const LAST_UPDATED = "November 1, 2026";
+const LAST_UPDATED = "December 27, 2026";
 
 function PrivacyPage() {
   return (
@@ -109,10 +109,17 @@ function PrivacyPage() {
             you choose to type on a pathway certificate. It can be any name or nickname, is only used
             to draw your certificate, and is never shown publicly or shared.
           </li>
+          <li>
+            <strong className="font-medium text-foreground">Administrator download history</strong>{" "}
+            — when a verified administrator downloads a private pitch file, we record their account
+            email, the file name, and the time. Only other verified administrators can review this
+            history.
+          </li>
         </ul>
         <p>
-          This account data is protected so that only you can read or change it. We do not store
-          your birth date: the age question at sign-up is checked on your device and only the
+          Your personal account data is protected so that only you can read or change it. The
+          administrator download history is separate and visible only to verified administrators.
+          We do not store your birth date: the age question at sign-up is checked on your device and only the
           result ("13 or older" or "under 13") is remembered there. People under 13 can keep using
           every lesson without an account.
         </p>
